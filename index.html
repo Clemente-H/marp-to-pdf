@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marp to PDF - Convertidor Simple</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            background: linear-gradient(135deg, #f8f6f4 0%, #e8e4e0 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #2c1810;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fefdfb;
+            border-radius: 8px;
+            box-shadow: 0 8px 32px rgba(72, 41, 49, 0.12);
+            overflow: hidden;
+            border: 1px solid rgba(114, 47, 55, 0.08);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #722f37 0%, #5d252b 100%);
+            color: #f9f7f4;
+            text-align: center;
+            padding: 50px 20px;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            margin-bottom: 12px;
+            font-weight: 400;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            font-size: 1rem;
+            opacity: 0.85;
+            font-weight: 300;
+        }
+
+        .content {
+            padding: 50px;
+        }
+
+        .upload-section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            color: #722f37;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+
+        .drop-zone {
+            border: 2px dashed #a67c82;
+            border-radius: 8px;
+            padding: 50px;
+            text-align: center;
+            background: #faf9f7;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #722f37;
+            background: #f6f4f2;
+        }
+
+        .drop-zone-content {
+            color: #6b4c57;
+        }
+
+        .drop-zone-content .icon {
+            font-size: 2.5rem;
+            margin-bottom: 18px;
+            color: #722f37;
+        }
+
+        .file-input {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .image-uploads {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 35px;
+        }
+
+        .image-upload {
+            text-align: center;
+        }
+
+        .image-input {
+            width: 100%;
+            padding: 15px;
+            border: 1px solid #d4c5c9;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            background: #fefdfb;
+            color: #2c1810;
+            font-family: inherit;
+        }
+
+        .image-input:focus {
+            outline: none;
+            border-color: #722f37;
+            box-shadow: 0 0 0 3px rgba(114, 47, 55, 0.08);
+        }
+
+        .convert-btn {
+            width: 100%;
+            padding: 22px;
+            background: linear-gradient(135deg, #722f37 0%, #5d252b 100%);
+            color: #f9f7f4;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 40px;
+            position: relative;
+            overflow: hidden;
+            font-family: inherit;
+            letter-spacing: 0.3px;
+        }
+
+        .convert-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #5d252b 0%, #722f37 100%);
+            box-shadow: 0 6px 20px rgba(114, 47, 55, 0.25);
+        }
+
+        .convert-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid transparent;
+            border-top: 2px solid #f9f7f4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .preview {
+            margin-top: 40px;
+            border: 1px solid #d4c5c9;
+            border-radius: 6px;
+            max-height: 400px;
+            overflow-y: auto;
+            background: #f6f4f2;
+            display: none;
+        }
+
+        .preview-content {
+            padding: 25px;
+            background: #fefdfb;
+            margin: 8px;
+            border-radius: 4px;
+            color: #2c1810;
+            line-height: 1.6;
+        }
+
+        .file-info {
+            background: #f4f1ef;
+            padding: 12px 18px;
+            border-radius: 6px;
+            margin-top: 15px;
+            color: #722f37;
+            font-size: 0.9rem;
+            display: none;
+            border-left: 3px solid #722f37;
+        }
+
+        .error {
+            background: #f9f0f0;
+            color: #a04848;
+            padding: 18px;
+            border-radius: 6px;
+            margin-top: 20px;
+            display: none;
+            border-left: 3px solid #a04848;
+        }
+
+        @media (max-width: 600px) {
+            .image-uploads {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Marp → PDF</h1>
+            <p>Convertidor elegante para presentaciones Markdown</p>
+        </div>
+        
+        <div class="content">
+            <div class="upload-section">
+                <h2 class="section-title">Archivo Markdown</h2>
+                <div class="drop-zone" id="dropZone">
+                    <input type="file" id="mdFile" class="file-input" accept=".md,.markdown">
+                    <div class="drop-zone-content">
+                        <div class="icon">⬆</div>
+                        <p><strong>Arrastra tu archivo .md aquí</strong></p>
+                        <p style="margin-top:8px; font-size:0.9rem; opacity:0.8;">o selecciona desde tu equipo</p>
+                    </div>
+                </div>
+                <div class="file-info" id="fileInfo"></div>
+            </div>
+
+            <div class="upload-section">
+                <h2 class="section-title">Imágenes Opcionales</h2>
+                <div class="image-uploads">
+                    <div class="image-upload">
+                        <label for="coverImage" style="display:block; margin-bottom:8px; font-weight:500; color:#722f37; font-size:0.9rem;">Imagen de Portada</label>
+                        <input type="file" id="coverImage" class="image-input" accept="image/*">
+                    </div>
+                    <div class="image-upload">
+                        <label for="backgroundImage" style="display:block; margin-bottom:8px; font-weight:500; color:#722f37; font-size:0.9rem;">Fondo de Diapositivas</label>
+                        <input type="file" id="backgroundImage" class="image-input" accept="image/*">
+                    </div>
+                </div>
+            </div>
+
+            <button class="convert-btn" id="convertBtn" disabled>
+                <span class="btn-text">Selecciona un archivo .md para continuar</span>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <span>Generando PDF...</span>
+                </div>
+            </button>
+
+            <div class="preview" id="preview">
+                <div class="preview-content" id="previewContent"></div>
+            </div>
+
+            <div class="error" id="error"></div>
+        </div>
+    </div>
+
+    <script>
+        class MarpToPDF {
+            constructor() {
+                this.mdContent = '';
+                this.coverImage = null;
+                this.backgroundImage = null;
+                this.initEventListeners();
+            }
+
+            initEventListeners() {
+                const dropZone = document.getElementById('dropZone');
+                const mdFile = document.getElementById('mdFile');
+                const convertBtn = document.getElementById('convertBtn');
+                const coverImage = document.getElementById('coverImage');
+                const backgroundImage = document.getElementById('backgroundImage');
+
+                // Drag and Drop
+                dropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('dragover');
+                });
+
+                dropZone.addEventListener('dragleave', () => {
+                    dropZone.classList.remove('dragover');
+                });
+
+                dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('dragover');
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        this.handleMdFile(files[0]);
+                    }
+                });
+
+                // File input
+                mdFile.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        this.handleMdFile(e.target.files[0]);
+                    }
+                });
+
+                // Image inputs
+                coverImage.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        this.handleImageFile(e.target.files[0], 'cover');
+                    }
+                });
+
+                backgroundImage.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        this.handleImageFile(e.target.files[0], 'background');
+                    }
+                });
+
+                // Convert button
+                convertBtn.addEventListener('click', () => {
+                    this.convertToPDF();
+                });
+            }
+
+            handleMdFile(file) {
+                if (!file.name.match(/\.(md|markdown)$/i)) {
+                    this.showError('Por favor selecciona un archivo .md o .markdown');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.mdContent = e.target.result;
+                    this.updateUI(file);
+                    this.showPreview();
+                };
+                reader.readAsText(file);
+            }
+
+            handleImageFile(file, type) {
+                if (!file.type.startsWith('image/')) {
+                    this.showError('Por favor selecciona un archivo de imagen válido');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    if (type === 'cover') {
+                        this.coverImage = e.target.result;
+                    } else {
+                        this.backgroundImage = e.target.result;
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+
+            updateUI(file) {
+                const fileInfo = document.getElementById('fileInfo');
+                const convertBtn = document.getElementById('convertBtn');
+                const btnText = convertBtn.querySelector('.btn-text');
+
+                fileInfo.textContent = `✅ Archivo cargado: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                fileInfo.style.display = 'block';
+
+                convertBtn.disabled = false;
+                btnText.textContent = 'Convertir a PDF';
+
+                this.hideError();
+            }
+
+            showPreview() {
+                const preview = document.getElementById('preview');
+                const previewContent = document.getElementById('previewContent');
+                
+                // Simple markdown to HTML conversion (basic)
+                let html = this.mdContent
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/\*\*(.*)\*\*/gim, '<strong>$1</strong>')
+                    .replace(/\*(.*)\*/gim, '<em>$1</em>')
+                    .replace(/^\* (.*$)/gim, '<ul><li>$1</li></ul>')
+                    .replace(/\n/gim, '<br>');
+
+                previewContent.innerHTML = html;
+                preview.style.display = 'block';
+            }
+
+            async convertToPDF() {
+                if (!this.mdContent) {
+                    this.showError('No hay contenido para convertir');
+                    return;
+                }
+
+                this.setLoading(true);
+
+                try {
+                    // Parse Marp content into slides
+                    const slides = this.parseMarpSlides(this.mdContent);
+                    
+                    // Create PDF
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF({
+                        orientation: 'landscape',
+                        unit: 'mm',
+                        format: 'a4'
+                    });
+
+                    // Process each slide
+                    for (let i = 0; i < slides.length; i++) {
+                        if (i > 0) {
+                            pdf.addPage();
+                        }
+                        await this.addSlideToPDF(pdf, slides[i], i === 0);
+                    }
+
+                    // Download PDF
+                    const timestamp = new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+                    pdf.save(`marp-presentation_${timestamp}.pdf`);
+
+                } catch (error) {
+                    this.showError('Error al generar el PDF: ' + error.message);
+                } finally {
+                    this.setLoading(false);
+                }
+            }
+
+            parseMarpSlides(content) {
+                // Split by slide separator (---)
+                const slides = content.split(/^---$/gm).map(slide => slide.trim()).filter(slide => slide.length > 0);
+                
+                if (slides.length === 0) {
+                    // If no separators, treat entire content as one slide
+                    return [content];
+                }
+
+                return slides;
+            }
+
+            async addSlideToPDF(pdf, slideContent, isFirstSlide) {
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+
+                // Add background image if provided
+                if (this.backgroundImage && (!isFirstSlide || !this.coverImage)) {
+                    try {
+                        pdf.addImage(this.backgroundImage, 'JPEG', 0, 0, pageWidth, pageHeight);
+                    } catch (e) {
+                        console.warn('Could not add background image:', e);
+                    }
+                }
+
+                // Add cover image only on first slide
+                if (isFirstSlide && this.coverImage) {
+                    try {
+                        pdf.addImage(this.coverImage, 'JPEG', 0, 0, pageWidth, pageHeight);
+                    } catch (e) {
+                        console.warn('Could not add cover image:', e);
+                    }
+                }
+
+                // Process slide content
+                const lines = slideContent.split('\n').filter(line => line.trim().length > 0);
+                let y = 30;
+                const margin = 20;
+                const maxWidth = pageWidth - (margin * 2);
+
+                for (let line of lines) {
+                    line = line.trim();
+                    if (!line) continue;
+
+                    // Headers
+                    if (line.startsWith('# ')) {
+                        pdf.setFontSize(24);
+                        pdf.setFont(undefined, 'bold');
+                        const text = line.replace('# ', '');
+                        const splitText = pdf.splitTextToSize(text, maxWidth);
+                        pdf.text(splitText, margin, y);
+                        y += splitText.length * 12;
+                    } else if (line.startsWith('## ')) {
+                        pdf.setFontSize(20);
+                        pdf.setFont(undefined, 'bold');
+                        const text = line.replace('## ', '');
+                        const splitText = pdf.splitTextToSize(text, maxWidth);
+                        pdf.text(splitText, margin, y);
+                        y += splitText.length * 10;
+                    } else if (line.startsWith('### ')) {
+                        pdf.setFontSize(16);
+                        pdf.setFont(undefined, 'bold');
+                        const text = line.replace('### ', '');
+                        const splitText = pdf.splitTextToSize(text, maxWidth);
+                        pdf.text(splitText, margin, y);
+                        y += splitText.length * 8;
+                    } else if (line.startsWith('* ') || line.startsWith('- ')) {
+                        pdf.setFontSize(12);
+                        pdf.setFont(undefined, 'normal');
+                        const text = '• ' + line.replace(/^[*-] /, '');
+                        const splitText = pdf.splitTextToSize(text, maxWidth);
+                        pdf.text(splitText, margin + 5, y);
+                        y += splitText.length * 6;
+                    } else {
+                        // Regular text
+                        pdf.setFontSize(12);
+                        pdf.setFont(undefined, 'normal');
+                        const splitText = pdf.splitTextToSize(line, maxWidth);
+                        pdf.text(splitText, margin, y);
+                        y += splitText.length * 6;
+                    }
+
+                    y += 5; // Extra space between elements
+
+                    // Check if we need a new page
+                    if (y > pageHeight - 30) {
+                        break; // Content too long for one slide
+                    }
+                }
+            }
+
+            setLoading(loading) {
+                const convertBtn = document.getElementById('convertBtn');
+                const btnText = convertBtn.querySelector('.btn-text');
+                const loadingDiv = document.getElementById('loading');
+
+                if (loading) {
+                    convertBtn.disabled = true;
+                    btnText.style.display = 'none';
+                    loadingDiv.style.display = 'flex';
+                } else {
+                    convertBtn.disabled = false;
+                    btnText.style.display = 'block';
+                    loadingDiv.style.display = 'none';
+                }
+            }
+
+            showError(message) {
+                const error = document.getElementById('error');
+                error.textContent = message;
+                error.style.display = 'block';
+            }
+
+            hideError() {
+                const error = document.getElementById('error');
+                error.style.display = 'none';
+            }
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', () => {
+            new MarpToPDF();
+        });
+    </script>
+</body>
+</html>
